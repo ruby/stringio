@@ -275,6 +275,14 @@ class TestStringIO < Test::Unit::TestCase
     assert_equal("def\r\n", stringio.gets("", chomp: true))
   end
 
+  def test_readlines_past_end
+    f = StringIO.new("a")
+    f.pos = 2
+    assert_equal([], f.readlines)
+    assert_raise(ArgumentError) { f.readlines(0) }
+    assert_raise(ArgumentError) { f.each_line(0) {} }
+  end
+
   def test_readlines
     assert_equal([], StringIO.new("").readlines)
     assert_equal(["\n"], StringIO.new("\n").readlines)
