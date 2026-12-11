@@ -178,12 +178,20 @@ get_strio_for_read(VALUE self)
 static VALUE
 enc_subseq(VALUE str, rb_len_t pos, rb_len_t len, rb_encoding *enc)
 {
-    str = rb_str_subseq(str, pos, len);
+    VALUE sub = rb_str_subseq(str, pos, len);
     /* rb_str_subseq keeps the valid coderange of the whole string, but pos
-     * is a byte offset and the piece may start or end inside a character. */
-    if (ENC_CODERANGE(str) == ENC_CODERANGE_VALID) ENC_CODERANGE_CLEAR(str);
-    rb_enc_associate(str, enc);
-    return str;
+     * is a byte offset and the piece may start or end inside a character.
+     * Keep it only for UTF-8, where a character boundary is cheap to check,
+     * and only when both ends are on character boundaries. */
+    if (ENC_CODERANGE(sub) == ENC_CODERANGE_VALID) {
+	const char *p = RSTRING_PTR(str) + pos, *e = RSTRING_END(str);
+	if (rb_enc_to_index(enc) != rb_utf8_encindex() ||
+	    (*p & 0xC0) == 0x80 || (p + len < e && (p[len] & 0xC0) == 0x80)) {
+	    ENC_CODERANGE_CLEAR(sub);
+	}
+    }
+    rb_enc_associate(sub, enc);
+    return sub;
 }
 
 static VALUE
