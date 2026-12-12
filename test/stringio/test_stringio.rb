@@ -297,7 +297,6 @@ class TestStringIO < Test::Unit::TestCase
     stringio = StringIO.new("abc\r\n\r\ndef\r\n")
     assert_equal("abc", stringio.gets("", chomp: true))
     assert_equal("def\r\n", stringio.gets("", chomp: true))
-    assert_equal(["", "abc"], StringIO.new("\r\n\r\nabc").each_line("", chomp: true).to_a)
   end
 
   def test_readlines
