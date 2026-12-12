@@ -1513,9 +1513,10 @@ struct getline_arg {
     unsigned int chomp: 1;
 };
 
-static struct getline_arg *
-prepare_getline_args(struct StringIO *ptr, struct getline_arg *arg, int argc, VALUE *argv)
+static struct StringIO *
+prepare_getline_args(VALUE self, struct getline_arg *arg, int argc, VALUE *argv)
 {
+    struct StringIO *ptr;
     VALUE rs, lim, opts;
     rb_len_t limit = -1;
     int respect_chomp;
@@ -1545,6 +1546,8 @@ prepare_getline_args(struct StringIO *ptr, struct getline_arg *arg, int argc, VA
 	if (!NIL_P(lim)) limit = NUM2LEN(lim);
 	break;
     }
+    /* Check readability after the conversions above, as IO does. */
+    ptr = readable(self);
     if (!NIL_P(ptr->string) && !NIL_P(rs)) {
 	rb_encoding *enc_rs, *enc_io;
 	enc_rs = rb_enc_get(rs);
@@ -1577,7 +1580,7 @@ prepare_getline_args(struct StringIO *ptr, struct getline_arg *arg, int argc, VA
 	    arg->chomp = (vchomp != Qundef) && RTEST(vchomp);
 	}
     }
-    return arg;
+    return ptr;
 }
 
 static inline int
@@ -1817,11 +1820,12 @@ strio_getline(struct getline_arg *arg, struct StringIO *ptr)
 static VALUE
 strio_gets(int argc, VALUE *argv, VALUE self)
 {
-    struct StringIO *ptr = readable(self);
+    struct StringIO *ptr;
     struct getline_arg arg;
     VALUE str;
 
-    if (prepare_getline_args(ptr, &arg, argc, argv)->limit == 0) {
+    ptr = prepare_getline_args(self, &arg, argc, argv);
+    if (arg.limit == 0) {
 	if (NIL_P(ptr->string)) return Qnil;
 	return rb_enc_str_new(0, 0, get_enc(ptr));
     }
@@ -2051,12 +2055,13 @@ static VALUE
 strio_each(int argc, VALUE *argv, VALUE self)
 {
     VALUE line;
-    struct StringIO *ptr = readable(self);
+    struct StringIO *ptr;
     struct getline_arg arg;
 
     RETURN_ENUMERATOR(self, argc, argv);
 
-    if (prepare_getline_args(ptr, &arg, argc, argv)->limit == 0) {
+    ptr = prepare_getline_args(self, &arg, argc, argv);
+    if (arg.limit == 0) {
 	rb_raise(rb_eArgError, "invalid limit: 0 for each_line");
     }
 
@@ -2078,10 +2083,11 @@ static VALUE
 strio_readlines(int argc, VALUE *argv, VALUE self)
 {
     VALUE ary, line;
-    struct StringIO *ptr = readable(self);
+    struct StringIO *ptr;
     struct getline_arg arg;
 
-    if (prepare_getline_args(ptr, &arg, argc, argv)->limit == 0) {
+    ptr = prepare_getline_args(self, &arg, argc, argv);
+    if (arg.limit == 0) {
 	rb_raise(rb_eArgError, "invalid limit: 0 for readlines");
     }
 
