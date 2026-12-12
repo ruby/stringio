@@ -834,11 +834,6 @@ public class StringIO extends RubyObject implements EncodingCapable, DataType {
     private static final Getline.Callback<StringIO, StringIO> GETLINE_YIELD = (context, self, rs, limit, chomp, block) -> {
         IRubyObject line;
 
-        StringIOData ptr = self.getPtrForWrite();
-        if (ptr.string == null || ptr.pos > ptr.string.size()) {
-            return self;
-        }
-
         if (limit == 0) {
             throw context.runtime.newArgumentError("invalid limit: 0 for each_line");
         }
@@ -856,11 +851,6 @@ public class StringIO extends RubyObject implements EncodingCapable, DataType {
         @SuppressWarnings("unchecked")
         RubyArray<IRubyObject> ary = (RubyArray<IRubyObject>) context.runtime.newArray();
         IRubyObject line;
-
-        StringIOData ptr = self.getPtrForWrite();
-        if (ptr.string == null || ptr.pos > ptr.string.size()) {
-            return null;
-        }
 
         if (limit == 0) {
             throw context.runtime.newArgumentError("invalid limit: 0 for readlines");
