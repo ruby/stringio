@@ -903,8 +903,8 @@ public class StringIO extends RubyObject implements EncodingCapable, DataType {
                 }
                 str = strioSubstr(runtime, pos, e - s - w, enc);
             } else if ((n = ((RubyString) rs).size()) == 0) {
-                int paragraph_end = -1;
-                int line_end;
+                // like IO, only "\n\n" separates paragraphs, and "\r\n" isn't a
+                // newline here
                 p = s;
                 while (stringBytes[p] == '\n') {
                     if (++p == e) {
@@ -915,24 +915,19 @@ public class StringIO extends RubyObject implements EncodingCapable, DataType {
                 s = p;
                 // like IO, the limit counts from the first non-newline character
                 e = getlineLimitEnd(enc, stringBytes, s, e, limit);
-                while ((p = Helpers.memchr(stringBytes, p, '\n', e - p)) != -1 && (p != e)) {
-                    p++;
-                    if (!((p < e && stringBytes[p] == '\n') ||
-                            (p + 1 < e && stringBytes[p] == '\r' && stringBytes[p+1] == '\n'))) {
-                        continue;
+                while ((p = Helpers.memchr(stringBytes, p, '\n', e - p)) != -1 && ++p < e) {
+                    if (stringBytes[p] == '\n') {
+                        // like IO, return the paragraph with only one empty line
+                        e = p + 1;
+                        w = chomp ? 2 : 0;
+                        break;
                     }
-                    paragraph_end = p - ((stringBytes[p-2] == '\r') ? 2 : 1);
-                    // like IO, return the paragraph with only one empty line
-                    e = p + ((stringBytes[p] == '\r') ? 2 : 1);
-                    break;
                 }
-                line_end = (chomp && paragraph_end != -1) ? paragraph_end : e;
+                str = strioSubstr(runtime, s - begin, e - s - w, enc);
                 // like IO, skip the following empty lines, even past the limit
-                while ((e < end && stringBytes[e] == '\n') ||
-                        (e + 1 < end && stringBytes[e] == '\r' && stringBytes[e+1] == '\n')) {
-                    e += (stringBytes[e] == '\r') ? 2 : 1;
+                while (e < end && stringBytes[e] == '\n') {
+                    e++;
                 }
-                str = strioSubstr(runtime, s - begin, line_end - s, enc);
             } else if (n == 1) {
                 RubyString strStr = (RubyString) rs;
                 ByteList strByteList = strStr.getByteList();
