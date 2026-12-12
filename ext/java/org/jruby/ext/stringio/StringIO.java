@@ -692,9 +692,20 @@ public class StringIO extends RubyObject implements EncodingCapable, DataType {
             int start = ptr.pos;
             ByteList bytes = ptr.string.getByteList();
             int begin = bytes.getBegin();
-            // bound the character on the end of the string, the way rb_enc_mbclen does on RSTRING_END
-            int total = StringSupport.length(getEncoding(), bytes.getUnsafeBytes(),
-                    begin + start, begin + bytes.getRealSize());
+            int realSize = bytes.getRealSize();
+            int remaining = realSize - start;
+            Encoding enc = getEncoding();
+            int total;
+            if (remaining < enc.minLength()) {
+                // jcodings FixedWidthUnicodeEncoding#length computes 4 - e - p instead of
+                // 4 - (e - p) when p > 0 and e - p < 4, returning a bogus value instead of NEEDMORE.
+                total = remaining;
+            } else {
+                // mirror rb_enc_precise_mbclen: n is -1 for an invalid character, and less for a truncated one
+                int n = enc.length(bytes.getUnsafeBytes(),
+                        begin + start, begin + realSize);
+                total = n > 0 ? n : n < -1 ? remaining : 1;
+            }
 
             ptr.pos += total;
 
