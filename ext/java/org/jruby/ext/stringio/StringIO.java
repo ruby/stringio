@@ -2279,7 +2279,8 @@ public class StringIO extends RubyObject implements EncodingCapable, DataType {
         } else if (string.isFrozen()) {
             throw getRuntime().newIOError("not modifiable string");
         } else {
-            string.modify();
+            // rb_str_modify() also clears the code range
+            modifyString(string);
         }
     }
 
