@@ -1641,7 +1641,16 @@ strio_getline(struct getline_arg *arg, struct StringIO *ptr)
 	str = strio_substr(ptr, s - RSTRING_PTR(ptr->string), e - s - w, enc);
     }
     else if (n == 1) {
-	if ((p = memchr(s, RSTRING_PTR(str)[0], e - s)) != 0) {
+	const char *q = s;
+	while ((p = memchr(q, RSTRING_PTR(str)[0], e - q)) != 0 &&
+	       (q = rb_enc_right_char_head(q, p, e, enc)) != p) {
+	    /* matched in the middle of a character */
+	    if (q >= e) {
+		p = 0;
+		break;
+	    }
+	}
+	if (p != 0) {
 	    e = p + 1;
 	    w = (arg->chomp ? (p > s && *(p-1) == '\r') + 1 : 0);
 	}
@@ -1652,7 +1661,8 @@ strio_getline(struct getline_arg *arg, struct StringIO *ptr)
 	    /* unless chomping, RS at the end does not matter */
 	    if (e - s < 1024 || n == e - s) {
 		for (p = s; p + n <= e; ++p) {
-		    if (MEMCMP(p, RSTRING_PTR(str), char, n) == 0) {
+		    if (MEMCMP(p, RSTRING_PTR(str), char, n) == 0 &&
+			rb_enc_left_char_head(s, p, e, enc) == p) {
 			e = p + n;
 			w = (arg->chomp ? n : 0);
 			break;
@@ -1661,11 +1671,19 @@ strio_getline(struct getline_arg *arg, struct StringIO *ptr)
 	    }
 	    else {
 		rb_len_t skip[1 << CHAR_BIT], pos;
+		const char *q = s, *t;
 		p = RSTRING_PTR(str);
 		bm_init_skip(skip, p, n);
-		if ((pos = bm_search(p, n, s, e - s, skip)) >= 0) {
-		    e = s + pos + n;
-		    if (arg->chomp) w = n;
+		while ((pos = bm_search(p, n, q, e - q, skip)) >= 0) {
+		    t = rb_enc_right_char_head(q, q + pos, e, enc);
+		    if (t == q + pos) {
+			e = t + n;
+			if (arg->chomp) w = n;
+			break;
+		    }
+		    /* matched in the middle of a character */
+		    if (t >= e) break;
+		    q = t;
 		}
 	    }
 	}

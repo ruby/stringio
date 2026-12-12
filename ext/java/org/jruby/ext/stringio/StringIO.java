@@ -941,7 +941,16 @@ public class StringIO extends RubyObject implements EncodingCapable, DataType {
             } else if (n == 1) {
                 RubyString strStr = (RubyString) rs;
                 ByteList strByteList = strStr.getByteList();
-                if ((p = Helpers.memchr(stringBytes, s, strByteList.get(0), e - s)) != -1) {
+                int q = s;
+                while ((p = Helpers.memchr(stringBytes, q, strByteList.get(0), e - q)) != -1 &&
+                        (q = rightCharHead(enc, stringBytes, q, p, e)) != p) {
+                    // matched in the middle of a character
+                    if (q >= e) {
+                        p = -1;
+                        break;
+                    }
+                }
+                if (p != -1) {
                     e = p + 1;
                     w = (chomp ? ((p > s && stringBytes[p-1] == '\r')?1:0) + 1 : 0);
                 }
@@ -955,7 +964,8 @@ public class StringIO extends RubyObject implements EncodingCapable, DataType {
                     /* unless chomping, RS at the end does not matter */
                     if (e - s < 1024 || n == e - s) {
                         for (p = s; p + n <= e; ++p) {
-                            if (ByteList.memcmp(stringBytes, p, rsBytes, 0, n) == 0) {
+                            if (ByteList.memcmp(stringBytes, p, rsBytes, 0, n) == 0 &&
+                                    rightCharHead(enc, stringBytes, s, p, e) == p) {
                                 e = p + n;
                                 w = (chomp ? n : 0);
                                 break;
@@ -966,9 +976,17 @@ public class StringIO extends RubyObject implements EncodingCapable, DataType {
                         int pos2;
                         p = rsByteList.getBegin();
                         bm_init_skip(skip, rsBytes, p, n);
-                        if ((pos2 = bm_search(rsBytes, p, n, stringBytes, s, e - s, skip)) >= 0) {
-                            e = s + pos2 + n;
-                            if (chomp) w = n;
+                        int q = s, t;
+                        while ((pos2 = bm_search(rsBytes, p, n, stringBytes, q, e - q, skip)) >= 0) {
+                            t = rightCharHead(enc, stringBytes, q, q + pos2, e);
+                            if (t == q + pos2) {
+                                e = t + n;
+                                if (chomp) w = n;
+                                break;
+                            }
+                            // matched in the middle of a character
+                            if (t >= e) break;
+                            q = t;
                         }
                     }
                 }
