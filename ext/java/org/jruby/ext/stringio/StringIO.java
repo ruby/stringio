@@ -1543,7 +1543,7 @@ public class StringIO extends RubyObject implements EncodingCapable, DataType {
         boolean locked = lock(context, ptr);
         try {
             RubyString string = ptr.string;
-            string.modify();
+            modifyString(string);
             ptr.pos--;
 
             ByteList bytes = string.getByteList();
@@ -1597,7 +1597,7 @@ public class StringIO extends RubyObject implements EncodingCapable, DataType {
                     strBytelist = str.getByteList();
                     strBytelist.setRealSize(len + rest);
                 } else {
-                    str.modify();
+                    modifyString(str);
                     strBytelist = str.getByteList();
                 }
                 strBytes = strBytelist.unsafeBytes();
@@ -2264,8 +2264,7 @@ public class StringIO extends RubyObject implements EncodingCapable, DataType {
         } else if (string.isFrozen()) {
             throw getRuntime().newIOError("not modifiable string");
         } else {
-            // rb_str_modify() also clears the code range
-            modifyString(string);
+            string.modify();
         }
     }
 
