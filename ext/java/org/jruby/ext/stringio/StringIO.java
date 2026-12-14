@@ -1435,14 +1435,16 @@ public class StringIO extends RubyObject implements EncodingCapable, DataType {
         if (argc > 1 && !arg0.isNil()) {
             whence = arg1;
         }
+        int w = interpretSeekWhence(whence);
 
         StringIOData ptr = this.getPtrForWrite();
 
+        // Check the closed state after the conversions above, as IO does.
         checkOpen();
 
         boolean locked = lock(context, ptr);
         try {
-            switch (interpretSeekWhence(whence)) {
+            switch (w) {
                 case 0:
                     break;
                 case 1:
