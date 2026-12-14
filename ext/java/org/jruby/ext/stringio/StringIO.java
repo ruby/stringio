@@ -1442,7 +1442,7 @@ public class StringIO extends RubyObject implements EncodingCapable, DataType {
 
         boolean locked = lock(context, ptr);
         try {
-            switch (whence.isNil() ? 0 : RubyNumeric.num2int(whence)) {
+            switch (interpretSeekWhence(whence)) {
                 case 0:
                     break;
                 case 1:
@@ -1467,6 +1467,18 @@ public class StringIO extends RubyObject implements EncodingCapable, DataType {
         }
 
         return RubyFixnum.zero(runtime);
+    }
+
+    private static int interpretSeekWhence(IRubyObject whence) {
+        if (whence.isNil()) return 0;
+        if (whence instanceof RubySymbol) {
+            switch (((RubySymbol) whence).idString()) {
+                case "SET": return 0;
+                case "CUR": return 1;
+                case "END": return 2;
+            }
+        }
+        return RubyNumeric.num2int(whence);
     }
 
     @JRubyMethod(name = "string=", required = 1)
