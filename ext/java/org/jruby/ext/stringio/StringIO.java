@@ -1418,23 +1418,18 @@ public class StringIO extends RubyObject implements EncodingCapable, DataType {
 
     @JRubyMethod
     public IRubyObject seek(ThreadContext context, IRubyObject arg0) {
-        return seekCommon(context, 1, arg0, null);
+        return seekCommon(context, arg0, context.nil);
     }
 
     @JRubyMethod
     public IRubyObject seek(ThreadContext context, IRubyObject arg0, IRubyObject arg1) {
-        return seekCommon(context, 2, arg0, arg1);
+        return seekCommon(context, arg0, arg1);
     }
 
-    private RubyFixnum seekCommon(ThreadContext context, int argc, IRubyObject arg0, IRubyObject arg1) {
+    private RubyFixnum seekCommon(ThreadContext context, IRubyObject arg0, IRubyObject whence) {
         Ruby runtime = context.runtime;
 
-        IRubyObject whence = context.nil;
         int offset = RubyNumeric.num2int(arg0);
-
-        if (argc > 1 && !arg0.isNil()) {
-            whence = arg1;
-        }
         int w = interpretSeekWhence(whence);
 
         StringIOData ptr = this.getPtrForWrite();
