@@ -1115,19 +1115,19 @@ public class StringIO extends RubyObject implements EncodingCapable, DataType {
     @JRubyMethod(name = "putc")
     public IRubyObject putc(ThreadContext context, IRubyObject ch) {
         Ruby runtime = context.runtime;
-        checkWritable();
         IRubyObject str = null;
 
-        checkModifiable();
+        // Convert the argument before checking writability, as IO does.
         if (ch instanceof RubyString) {
-            if (getPtrForWrite().string == null) return context.nil;
             str = substrString((RubyString) ch, str, runtime);
         }
         else {
             byte c = RubyNumeric.num2chr(ch);
-            if (getPtrForWrite().string == null) return context.nil;
             str = RubyString.newString(runtime, new byte[]{c});
         }
+        checkWritable();
+        checkModifiable();
+        if (getPtrForWrite().string == null) return context.nil;
         write(context, str);
         return ch;
     }
@@ -1766,9 +1766,9 @@ public class StringIO extends RubyObject implements EncodingCapable, DataType {
 
     // MRI: strio_write
     private long stringIOWrite(ThreadContext context, Ruby runtime, IRubyObject arg) {
-        checkWritable();
-
+        // Convert the argument before checking writability, as IO does.
         RubyString str = arg.asString();
+        checkWritable();
         int len, olen;
 
         StringIOData ptr = this.getPtrForWrite();
