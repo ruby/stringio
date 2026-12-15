@@ -1050,7 +1050,10 @@ public class StringIO extends RubyObject implements EncodingCapable, DataType {
 
     @JRubyMethod(name = "lineno=", required = 1)
     public IRubyObject set_lineno(ThreadContext context, IRubyObject arg) {
-        getPtrForWrite().lineno = RubyNumeric.fix2int(arg);
+        // Check the frozen state before the conversion, as IO does.
+        getPtrForWrite();
+        int lineno = RubyNumeric.fix2int(arg);
+        getPtrForWrite().lineno = lineno;
 
         return context.nil;
     }
@@ -1495,9 +1498,8 @@ public class StringIO extends RubyObject implements EncodingCapable, DataType {
 
     @JRubyMethod(name = "truncate", required = 1)
     public IRubyObject truncate(ThreadContext context, IRubyObject len) {
-        checkWritable();
-
         int l = RubyFixnum.fix2int(len);
+        checkWritable();
         StringIOData ptr = this.getPtrForWrite();
         RubyString string = ptr.string;
 
