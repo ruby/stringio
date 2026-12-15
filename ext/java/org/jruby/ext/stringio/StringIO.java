@@ -332,55 +332,56 @@ public class StringIO extends RubyObject implements EncodingCapable, DataType {
         IRubyObject string = context.nil;
         IRubyObject vmode = context.nil;
 
+        IRubyObject maybeOptions = context.nil;
+        switch (argc) {
+            case 1:
+                maybeOptions = ArgsUtil.getOptionsArg(runtime, arg0);
+                if (maybeOptions.isNil()) {
+                    string = arg0;
+                }
+                break;
+            case 2:
+                string = arg0;
+                maybeOptions = ArgsUtil.getOptionsArg(runtime, arg1);
+                if (maybeOptions.isNil()) {
+                    vmode = arg1;
+                }
+                break;
+            case 3:
+                string = arg0;
+                vmode = arg1;
+                maybeOptions = ArgsUtil.getOptionsArg(runtime, arg2);
+                if (maybeOptions.isNil()) {
+                    throw context.runtime.newArgumentError(argc, 0, 2);
+                }
+                break;
+        }
+        if (!maybeOptions.isNil()) {
+            argc--;
+        }
+        // Don't share these with other calls: the conversions in
+        // extractModeEncoding may call StringIO methods.
+        Object vmodeAndVpermP = EncodingUtils.vmodeVperm(vmode, null);
+        IOEncodable.ConvConfig ioEncodable = new IOEncodable.ConvConfig();
+        int[] fmodeP = {0};
+
+        // switch to per-use oflags if it is ever used in the future
+        EncodingUtils.extractModeEncoding(context, ioEncodable, vmodeAndVpermP, maybeOptions, OFLAGS_UNUSED, fmodeP);
+        int fmode = fmodeP[0];
+        vmode = EncodingUtils.vmode(vmodeAndVpermP);
+
+        if (!string.isNil()) {
+            string = string.convertToString();
+        } else if (argc == 0) {
+            string = RubyString.newEmptyString(runtime, runtime.getDefaultExternalEncoding());
+        }
+
+        // The conversions above may freeze or reopen this stream.
         StringIOData ptr = this.getPtrForWrite();
 
         boolean locked = lock(context, ptr);
         try {
-            IRubyObject maybeOptions = context.nil;
-            switch (argc) {
-                case 1:
-                    maybeOptions = ArgsUtil.getOptionsArg(runtime, arg0);
-                    if (maybeOptions.isNil()) {
-                        string = arg0;
-                    }
-                    break;
-                case 2:
-                    string = arg0;
-                    maybeOptions = ArgsUtil.getOptionsArg(runtime, arg1);
-                    if (maybeOptions.isNil()) {
-                        vmode = arg1;
-                    }
-                    break;
-                case 3:
-                    string = arg0;
-                    vmode = arg1;
-                    maybeOptions = ArgsUtil.getOptionsArg(runtime, arg2);
-                    if (maybeOptions.isNil()) {
-                        throw context.runtime.newArgumentError(argc, 0, 2);
-                    }
-                    break;
-            }
-            if (!maybeOptions.isNil()) {
-                argc--;
-            }
-            // Don't share these with other calls: the conversions in
-            // extractModeEncoding may call StringIO methods.
-            Object vmodeAndVpermP = EncodingUtils.vmodeVperm(vmode, null);
-            IOEncodable.ConvConfig ioEncodable = new IOEncodable.ConvConfig();
-            int[] fmode = {0};
-
-            // switch to per-use oflags if it is ever used in the future
-            EncodingUtils.extractModeEncoding(context, ioEncodable, vmodeAndVpermP, maybeOptions, OFLAGS_UNUSED, fmode);
-            vmode = EncodingUtils.vmode(vmodeAndVpermP);
-
-            if (!string.isNil()) {
-                string = string.convertToString();
-            } else if (argc == 0) {
-                string = RubyString.newEmptyString(runtime, runtime.getDefaultExternalEncoding());
-            }
-            // The conversions above may freeze this stream.
-            checkFrozen();
-            ptr.flags = fmode[0];
+            ptr.flags = fmode;
 
             if (!string.isNil() && string.isFrozen()) {
                 if ((ptr.flags & OpenFile.WRITABLE) != 0) {
@@ -1468,11 +1469,14 @@ public class StringIO extends RubyObject implements EncodingCapable, DataType {
 
     @JRubyMethod(name = "string=", required = 1)
     public IRubyObject set_string(ThreadContext context, IRubyObject arg) {
+        checkFrozen();
+
+        RubyString str = arg.convertToString();
+        // The conversion above may reopen this stream.
         StringIOData ptr = this.getPtrForWrite();
 
         boolean locked = lock(context, ptr);
         try {
-            RubyString str = arg.convertToString();
             ptr.flags = str.isFrozen() ? OpenFile.READABLE : OpenFile.READWRITE;
             ptr.pos = 0;
             ptr.lineno = 0;
