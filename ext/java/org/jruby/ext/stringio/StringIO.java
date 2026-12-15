@@ -1546,6 +1546,10 @@ public class StringIO extends RubyObject implements EncodingCapable, DataType {
             ungetbyteCommon(context, buf, 0, len);
         } else {
             arg = arg.convertToString();
+            // The conversion above may reopen this stream.
+            checkModifiable();
+            checkReadable();
+            if (getPtrForWrite().string == null) return context.nil;
             enc = getEncoding();
             RubyString argStr = (RubyString) arg;
             enc2 = argStr.getEncoding();
@@ -1652,7 +1656,12 @@ public class StringIO extends RubyObject implements EncodingCapable, DataType {
         if (arg instanceof RubyInteger) {
             ungetbyteCommon(context, ((RubyInteger) ((RubyInteger) arg).op_mod(context, 256)).getIntValue());
         } else {
-            ungetbyteCommon(context, arg.convertToString());
+            RubyString str = arg.convertToString();
+            // The conversion above may reopen this stream.
+            checkReadable();
+            checkModifiable();
+            if (getPtrForWrite().string == null) return context.nil;
+            ungetbyteCommon(context, str);
         }
 
         return context.nil;
