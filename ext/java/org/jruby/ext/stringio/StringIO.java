@@ -635,11 +635,10 @@ public class StringIO extends RubyObject implements EncodingCapable, DataType {
 
         boolean locked = lock(context, ptr);
         try {
-            ByteList bytes = ptr.string.getByteList();
-
-            // Check the length every iteration, since
-            // the block can modify this string.
-            while (ptr.pos < bytes.length()) {
+            // Fetch the byte list every iteration, since modifying this
+            // string in the block may replace it.
+            ByteList bytes;
+            while (ptr.pos < (bytes = ptr.string.getByteList()).length()) {
                 // check readability for each loop, since it could get closed
                 checkReadable();
                 block.yield(context, runtime.newFixnum(bytes.get(ptr.pos++) & 0xFF));
@@ -2015,14 +2014,15 @@ public class StringIO extends RubyObject implements EncodingCapable, DataType {
         boolean locked = lock(context, ptr);
         try {
             final Encoding enc = getEncoding();
-            RubyString myString = ptr.string;
-            final ByteList string = myString.getByteList();
-            final byte[] stringBytes = string.getUnsafeBytes();
-            int begin = string.getBegin();
             for (; ; ) {
                 // check readability for each loop, since it could get closed
                 checkReadable();
 
+                // Fetch the byte list every iteration, since modifying this
+                // string in the block may replace it.
+                final ByteList string = ptr.string.getByteList();
+                final byte[] stringBytes = string.getUnsafeBytes();
+                int begin = string.getBegin();
                 int pos = ptr.pos;
                 if (pos >= string.realSize()) return this;
 
