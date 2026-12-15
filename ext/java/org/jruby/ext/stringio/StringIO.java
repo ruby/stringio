@@ -1640,6 +1640,8 @@ public class StringIO extends RubyObject implements EncodingCapable, DataType {
     @JRubyMethod
     public IRubyObject ungetbyte(ThreadContext context, IRubyObject arg) {
         // TODO: Not a line-by-line port.
+        // Check the frozen state first, as IO does.
+        checkFrozen();
         checkReadable();
 
         if (arg.isNil()) return arg;
