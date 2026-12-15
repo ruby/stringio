@@ -630,22 +630,24 @@ public class StringIO extends RubyObject implements EncodingCapable, DataType {
 
         if (!block.isGiven()) return enumeratorize(runtime, this, "each_byte");
 
-        checkReadable();
-        StringIOData ptr = this.getPtrForWrite();
-        if (ptr.string == null) return this;
+        while (true) {
+            // Fetch the data for each byte, since the block may modify,
+            // close or reopen this stream.
+            checkReadable();
+            StringIOData ptr = this.getPtrForWrite();
+            int c;
 
-        boolean locked = lock(context, ptr);
-        try {
-            // Fetch the byte list every iteration, since modifying this
-            // string in the block may replace it.
-            ByteList bytes;
-            while (ptr.pos < (bytes = ptr.string.getByteList()).length()) {
-                // check readability for each loop, since it could get closed
-                checkReadable();
-                block.yield(context, runtime.newFixnum(bytes.get(ptr.pos++) & 0xFF));
+            boolean locked = lock(context, ptr);
+            try {
+                if (ptr.string == null) break;
+                ByteList bytes = ptr.string.getByteList();
+                if (ptr.pos >= bytes.length()) break;
+                c = bytes.get(ptr.pos++) & 0xFF;
+            } finally {
+                if (locked) unlock(ptr);
             }
-        } finally {
-            if (locked) unlock(ptr);
+
+            block.yield(context, runtime.newFixnum(c));
         }
 
         return this;
@@ -2040,34 +2042,35 @@ public class StringIO extends RubyObject implements EncodingCapable, DataType {
 
         if (!block.isGiven()) return enumeratorize(runtime, this, "each_codepoint");
 
-        checkReadable();
+        final Encoding enc = getEncoding();
 
-        StringIOData ptr = this.getPtrForWrite();
-        if (ptr.string == null) return this;
+        while (true) {
+            // Fetch the data for each codepoint, since the block may modify,
+            // close or reopen this stream.
+            checkReadable();
+            StringIOData ptr = this.getPtrForWrite();
+            int c;
 
-        boolean locked = lock(context, ptr);
-        try {
-            final Encoding enc = getEncoding();
-            for (; ; ) {
-                // check readability for each loop, since it could get closed
-                checkReadable();
-
-                // Fetch the byte list every iteration, since modifying this
-                // string in the block may replace it.
+            boolean locked = lock(context, ptr);
+            try {
+                if (ptr.string == null) break;
                 final ByteList string = ptr.string.getByteList();
                 final byte[] stringBytes = string.getUnsafeBytes();
                 int begin = string.getBegin();
                 int pos = ptr.pos;
-                if (pos >= string.realSize()) return this;
+                if (pos >= string.realSize()) break;
 
-                int c = StringSupport.codePoint(runtime, enc, stringBytes, begin + pos, begin + string.realSize());
+                c = StringSupport.codePoint(runtime, enc, stringBytes, begin + pos, begin + string.realSize());
                 int n = StringSupport.codeLength(enc, c);
                 ptr.pos = pos + n;
-                block.yield(context, runtime.newFixnum(c));
+            } finally {
+                if (locked) unlock(ptr);
             }
-        } finally {
-            if (locked) unlock(ptr);
+
+            block.yield(context, runtime.newFixnum(c));
         }
+
+        return this;
     }
 
     public static class GenericReadable {
