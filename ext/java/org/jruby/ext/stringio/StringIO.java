@@ -1882,6 +1882,9 @@ public class StringIO extends RubyObject implements EncodingCapable, DataType {
 
     @JRubyMethod
     public IRubyObject set_encoding(ThreadContext context, IRubyObject ext_enc) {
+        // Check the frozen state before the conversions, as IO does.
+        checkFrozen();
+
         Encoding enc;
         if ( ext_enc.isNil() ) {
             enc = EncodingUtils.defaultExternalEncoding(context.runtime);
@@ -1896,6 +1899,7 @@ public class StringIO extends RubyObject implements EncodingCapable, DataType {
             }
         }
 
+        // The conversions above may reopen this stream.
         StringIOData ptr = this.getPtrForWrite();
 
         boolean locked = lock(context, ptr);
