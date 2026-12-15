@@ -1148,61 +1148,56 @@ public class StringIO extends RubyObject implements EncodingCapable, DataType {
 
     @SuppressWarnings("fallthrough")
     private IRubyObject readCommon(ThreadContext context, int argc, IRubyObject arg0, IRubyObject arg1) {
-        checkReadable();
-
         Ruby runtime = context.runtime;
 
         IRubyObject str = context.nil;
         boolean binary = false;
+        int len = 0;
+
+        // Convert the arguments before checking readability, as IO does.
+        if (argc >= 1 && !arg0.isNil()) {
+            len = RubyNumeric.fix2int(arg0);
+            if (len < 0) {
+                throw runtime.newArgumentError("negative length " + len + " given");
+            }
+            binary = true;
+        } else {
+            // IO checks readability before converting the buffer in this case.
+            checkReadable();
+        }
+        if (argc == 2) str = readBuf(context, arg1);
+        checkReadable();
         StringIOData ptr = this.getPtrForWrite();
         int pos = ptr.pos;
 
         boolean locked = lock(context, ptr);
         try {
-            int len;
             final RubyString string;
-            switch (argc) {
-                case 2:
-                    str = readBuf(context, ptr, arg1);
-                case 1:
-                    if (!arg0.isNil()) {
-                        len = RubyNumeric.fix2int(arg0);
-
-                        if (len < 0) {
-                            throw runtime.newArgumentError("negative length " + len + " given");
-                        }
-                        if (isEndOfString()) {
-                            if (!str.isNil()) ((RubyString) str).resize(0);
-                            if (len == 0) {
-                                if (str.isNil()) str = runtime.newString();
-                                return str;
-                            }
-                            return context.nil;
-                        }
-                        binary = true;
-                        break;
-                    }
-                case 0:
-                    RubyString myString = ptr.string;
-                    if (myString == null) {
-                        return context.nil;
-                    }
-                    len = ptr.string.size();
-                    if (len <= pos) {
-                        Encoding enc = binary ? ASCIIEncoding.INSTANCE : getEncoding();
-                        if (str.isNil()) {
-                            str = runtime.newString();
-                        } else {
-                            ((RubyString) str).resize(0);
-                        }
-                        ((RubyString) str).setEncoding(enc);
+            if (binary) {
+                if (isEndOfString()) {
+                    if (!str.isNil()) ((RubyString) str).resize(0);
+                    if (len == 0) {
+                        if (str.isNil()) str = runtime.newString();
                         return str;
-                    } else {
-                        len -= pos;
                     }
-                    break;
-                default:
-                    throw runtime.newArgumentError(argc, 0, 2);
+                    return context.nil;
+                }
+            } else {
+                RubyString myString = ptr.string;
+                if (myString == null) {
+                    return context.nil;
+                }
+                len = myString.size();
+                if (len <= pos) {
+                    if (str.isNil()) {
+                        str = runtime.newString();
+                    } else {
+                        ((RubyString) str).resize(0);
+                    }
+                    ((RubyString) str).setEncoding(getEncoding());
+                    return str;
+                }
+                len -= pos;
             }
 
             if (str.isNil()) {
@@ -1250,32 +1245,23 @@ public class StringIO extends RubyObject implements EncodingCapable, DataType {
     @SuppressWarnings("fallthrough")
     private RubyString preadCommon(ThreadContext context, int argc, IRubyObject arg0, IRubyObject arg1, IRubyObject arg2) {
         IRubyObject str = context.nil;
-        StringIOData ptr = this.getPtrForRead();
         Ruby runtime = context.runtime;
-        int offset;
         final RubyString string;
-        int len;
+
+        if (argc < 2) throw runtime.newArgumentError(argc, 0, 2);
+
+        // Convert the arguments before checking readability, as IO does.
+        int len = RubyNumeric.fix2int(arg0);
+        if (len < 0) {
+            throw runtime.newArgumentError("negative length " + len + " given");
+        }
+        int offset = RubyNumeric.fix2int(arg1);
+        if (argc == 3) str = readBuf(context, arg2);
         checkReadable();
+        StringIOData ptr = this.getPtrForRead();
 
-        switch (argc) {
-            case 3:
-                str = readBuf(context, ptr, arg2);
-            case 2:
-                len = RubyNumeric.fix2int(arg0);
-                if (!arg0.isNil()) {
-                    if (len < 0) {
-                        throw runtime.newArgumentError("negative length " + len + " given");
-                    }
-                }
-
-                offset = RubyNumeric.fix2int(arg1);
-                if (offset < 0) {
-                    throw runtime.newErrnoEINVALError("pread: Invalid offset argument");
-                }
-
-                break;
-            default:
-                throw runtime.newArgumentError(argc, 0, 2);
+        if (offset < 0) {
+            throw runtime.newErrnoEINVALError("pread: Invalid offset argument");
         }
 
         boolean locked = lock(context, ptr);
@@ -1764,12 +1750,12 @@ public class StringIO extends RubyObject implements EncodingCapable, DataType {
         return str;
     }
 
-    private static IRubyObject readBuf(ThreadContext context, StringIOData ptr, IRubyObject arg) {
+    private IRubyObject readBuf(ThreadContext context, IRubyObject arg) {
         if (!arg.isNil()) {
             arg = arg.convertToString();
             RubyString str = (RubyString) arg;
             modifyString(str);
-            if (str == ptr.string) {
+            if (str == getPtrForRead().string) {
                 throw context.runtime.newArgumentError("cannot read into the underlying string");
             }
         }
