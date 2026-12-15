@@ -1080,9 +1080,13 @@ public class StringIO extends RubyObject implements EncodingCapable, DataType {
 
     @JRubyMethod(name = "lineno=", required = 1)
     public IRubyObject set_lineno(ThreadContext context, IRubyObject arg) {
-        // Check the frozen state before the conversion, as IO does.
+        // Check the frozen state and readability before the conversion, as
+        // IO does.
         getPtrForWrite();
+        checkReadable();
         int lineno = RubyNumeric.fix2int(arg);
+        // The conversion above may reopen this stream.
+        checkReadable();
         getPtrForWrite().lineno = lineno;
 
         return context.nil;
@@ -1911,8 +1915,10 @@ public class StringIO extends RubyObject implements EncodingCapable, DataType {
 
     @JRubyMethod
     public IRubyObject set_encoding(ThreadContext context, IRubyObject ext_enc) {
-        // Check the frozen state before the conversions, as IO does.
+        // Check the frozen and closed state before the conversions, as IO
+        // does.
         checkFrozen();
+        checkOpen();
 
         Encoding enc;
         if ( ext_enc.isNil() ) {
@@ -1929,6 +1935,7 @@ public class StringIO extends RubyObject implements EncodingCapable, DataType {
         }
 
         // The conversions above may reopen this stream.
+        checkOpen();
         StringIOData ptr = this.getPtrForWrite();
 
         boolean locked = lock(context, ptr);
