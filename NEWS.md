@@ -1,5 +1,18 @@
 # News
 
+## 3.2.3 - 2026-12-17
+
+### Fixes
+
+  * Fixed a test that breaks other tests that redefine `Warning#warn`
+    by leaving `Warning.warn` as a singleton method.
+    * GH-282
+    * Patch by Nobuyoshi Nakada
+
+### Thanks
+
+  * Nobuyoshi Nakada
+
 ## 3.2.2 - 2026-12-16
 
 ### Fixes
