@@ -1,5 +1,22 @@
 # News
 
+## 3.2.2 - 2026-12-16
+
+### Fixes
+
+  * CRuby: Fixed use-after-free when a `Warning.warn` override
+    reopens the `StringIO` on a warning for modifying a chilled
+    string. `StringIO` now raises `IOError` in this case.
+    * GH-279
+    * Reported by moltenbit
+    * Patch by Nobuyoshi Nakada
+
+### Thanks
+
+  * moltenbit
+
+  * Nobuyoshi Nakada
+
 ## 3.2.1 - 2026-12-15
 
 ### Improvements
