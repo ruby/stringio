@@ -2001,7 +2001,11 @@ class TestStringIO < Test::Unit::TestCase
   ensure
     if original_warn
       Warning.singleton_class.remove_method(:warn)
-      Warning.define_singleton_method(:warn, original_warn)
+      # Defining the original `Warning#warn` as a singleton method would
+      # hide later redefinitions of `Warning#warn` by other tests.
+      if original_warn.owner == Warning.singleton_class
+        Warning.define_singleton_method(:warn, original_warn)
+      end
     end
     Warning[:deprecated] = deprecated
   end if RUBY_ENGINE == "ruby" and RUBY_VERSION >= "3.4."
