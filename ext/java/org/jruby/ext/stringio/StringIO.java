@@ -711,7 +711,7 @@ public class StringIO extends RubyObject implements EncodingCapable, DataType {
 
             ptr.pos += total;
 
-            return context.runtime.newString(bytes.makeShared(start, total));
+            return strioSubstr(context.runtime, start, total, enc);
         } finally {
             if (locked) unlock(ptr);
         }
