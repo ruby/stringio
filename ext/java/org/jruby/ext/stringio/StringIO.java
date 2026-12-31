@@ -955,7 +955,7 @@ public class StringIO extends RubyObject implements EncodingCapable, DataType {
                 s = p;
                 // like IO, the limit counts from the first non-newline character
                 e = getlineLimitEnd(enc, stringBytes, s, e, limit);
-                while ((p = Helpers.memchr(stringBytes, p, '\n', e - p)) != -1 && ++p < e) {
+                while ((p = memchr(stringBytes, p, '\n', e - p)) != -1 && ++p < e) {
                     if (stringBytes[p] == '\n') {
                         // like IO, return the paragraph with only one empty line
                         e = p + 1;
@@ -972,7 +972,7 @@ public class StringIO extends RubyObject implements EncodingCapable, DataType {
                 RubyString strStr = (RubyString) rs;
                 ByteList strByteList = strStr.getByteList();
                 int q = s;
-                while ((p = Helpers.memchr(stringBytes, q, strByteList.get(0), e - q)) != -1 &&
+                while ((p = memchr(stringBytes, q, strByteList.get(0), e - q)) != -1 &&
                         (q = rightCharHead(enc, stringBytes, q, p, e)) != p) {
                     // matched in the middle of a character
                     if (q >= e) {
@@ -1029,6 +1029,14 @@ public class StringIO extends RubyObject implements EncodingCapable, DataType {
         }
 
         return str;
+    }
+
+    // Helpers.memchr for byte[] doesn't exist in JRuby 9.4
+    private static int memchr(byte[] bytes, int start, int find, int len) {
+        for (int i = start; i < start + len; i++) {
+            if (Byte.toUnsignedInt(bytes[i]) == find) return i;
+        }
+        return -1;
     }
 
     // MRI: rb_enc_right_char_head, bounded on the end of the string

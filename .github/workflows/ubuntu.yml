@@ -9,7 +9,7 @@ jobs:
     with:
       engine: cruby
       min_version: 2.7
-      versions: '["debug", "jruby-head", "truffleruby-head"]'
+      versions: '["debug", "jruby-9.4", "jruby-head", "truffleruby-head"]'
 
   build:
     needs: ruby-versions
